@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PharmaStock PK - Universal Pharmacy Management</title>
+    <!-- OCR CDN with fallback handling -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --primary: #0284c7;
+            --primary-dark: #0369a1;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --text: #0f172a;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg); color: var(--text); line-height: 1.5; overflow-x: hidden; }
+        
+        .auth-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #0284c7, #0f172a); padding: 1rem; }
+        .auth-card { background: var(--surface); padding: 2rem; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); width: 100%; max-width: 400px; }
+        .auth-card h2 { margin-bottom: 0.5rem; color: var(--text); }
+        .auth-card p { color: var(--text-light); margin-bottom: 1.5rem; font-size: 0.9rem; }
+        
+        .app-container { display: none; min-height: 100vh; flex-direction: column; }
+        header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+        .logo { font-weight: 700; font-size: 1.1rem; color: var(--primary); }
+        .user-info { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+        
+        main { display: flex; flex: 1; flex-direction: column; }
+        @media(min-width: 768px) {
+            main { flex-direction: row; }
+            nav { width: 250px; flex-shrink: 0; }
+        }
+        nav { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.5rem; display: flex; overflow-x: auto; gap: 0.5rem; }
+        @media(min-width: 768px) {
+            nav { border-right: 1px solid var(--border); border-bottom: none; flex-direction: column; overflow-x: visible; padding: 1.5rem 1rem; }
+        }
+        nav button { white-space: nowrap; background: none; border: 1px solid var(--border); padding: 0.6rem 0.8rem; border-radius: 6px; cursor: pointer; font-weight: 500; color: var(--text-light); transition: all 0.2s; font-size: 0.85rem; }
+        @media(min-width: 768px) { nav button { border: none; text-align: left; } }
+        nav button:hover, nav button.active { background: #e0f2fe; color: var(--primary-dark); font-weight: 600; }
+        
+        .content { flex: 1; padding: 1rem; overflow-y: auto; }
+        @media(min-width: 768px) { .content { padding: 2rem; } }
+        .section { display: none; }
+        .section.active { display: block; }
+        
+        .card { background: var(--surface); border-radius: 8px; border: 1px solid var(--border); padding: 1rem; margin-bottom: 1rem; }
+        @media(min-width: 768px) { .card { padding: 1.5rem; margin-bottom: 1.5rem; } }
+        
+        .form-grid { display: grid; grid-template-columns: 1fr; gap: 0.8rem; margin-bottom: 1rem; }
+        @media(min-width: 576px) { .form-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+        
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; }
+        .form-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-light); }
+        input, select, textarea { width: 100%; padding: 0.6rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; outline: none; background: #fff; }
+        input:focus, select:focus { border-color: var(--primary); }
+        
+        .btn { background: var(--primary); color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: background 0.2s; }
+        .btn:hover { background: var(--primary-dark); }
+        .btn-danger { background: var(--danger); }
+        .btn-secondary { background: var(--text-light); }
+        .btn-sm { padding: 0.3rem 0.5rem; font-size: 0.75rem; }
+        
+        .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; min-width: 600px; }
+        th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+        th { background: #f1f5f9; font-weight: 600; color: var(--text-light); }
+        
+        .badge { padding: 0.2rem 0.4rem; border-radius: 12px; font-size: 0.7rem; font-weight: 600; display: inline-block; }
+        .badge-danger { background: #fee2e2; color: var(--danger); }
+        .badge-warning { background: #fef3c7; color: var(--warning); }
+        .badge-success { background: #d1fae5; color: var(--success); }
+        .badge-info { background: #e0f2fe; color: var(--primary-dark); }
+        
+        .printable-area { display: none; padding: 1.5rem; background: white; border: 1px solid var(--border); margin-top: 1rem; }
+        #scanner-preview { max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 1rem; display: none; border: 1px solid var(--border); }
+        #ocr-loading { display: none; color: var(--primary-dark); font-weight: 600; margin-top: 1rem; font-size: 0.85rem; }
+        .folder-filter-btn { margin-right: 0.3rem; margin-bottom: 0.5rem; padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+        
+        @media print {
+            body * { visibility: hidden; }
+            #printable-receipt, #printable-receipt *, #printable-report, #printable-report * { visibility: visible; }
+            .printable-area { position: absolute; left: 0; top: 0; width: 100%; display: block !important; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Secure Authentication Screen -->
+    <div id="auth-screen" class="auth-container">
+        <div class="auth-card">
+            <h2>PharmaStock Login</h2>
+            <p>Mobile & Desktop Responsive Access</p>
+            <form id="login-form" autocomplete="off">
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>User ID</label>
+                    <input type="text" id="user-id" required placeholder="Enter User ID" autocomplete="off">
+                </div>
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label>Password</label>
+                    <input type="password" id="password" required placeholder="••••••••" autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">Sign In</button>
+            </form>
+            <p id="auth-error" style="color: var(--danger); font-size:0.8rem; margin-top:1rem; display:none;"></p>
+        </div>
+    </div>
+
+    <!-- Main Application Container -->
+    <div id="app-screen" class="app-container">
+        <header>
+            <div class="logo">💊 PharmaStock Manager (PKR)</div>
+            <div class="user-info">
+                <span id="user-display">Logged in: ---</span>
+                <button class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
+            </div>
+        </header>
+        <main>
+            <nav>
+                <button class="nav-btn active" onclick="switchSection('inventory', event)">📦 Main Inventory</button>
+                <button class="nav-btn" onclick="switchSection('expiry-folder', event)">⚠️ Near Expiry (&lt;6M)</button>
+                <button class="nav-btn" onclick="switchSection('dosage-folders', event)">📁 Dosage Categories</button>
+                <button class="nav-btn" onclick="switchSection('scanner', event)">📷 Document Scanner</button>
+                <button class="nav-btn" onclick="switchSection('pos', event)">🧾 Billing & POS</button>
+                <button class="nav-btn" onclick="switchSection('reports', event)">📊 Daily Report</button>
+                <button class="nav-btn" onclick="switchSection('orders', event)">🚚 Supply Orders</button>
+                <button class="nav-btn" id="admin-nav-btn" onclick="switchSection('admin', event)">🛡️ Admin Controls</button>
+            </nav>
+            <div class="content">
+                <!-- Section 1: Main Inventory -->
+                <section id="inventory" class="section active">
+                    <h2>Medicine Inventory</h2>
+                    <br>
+                    <div class="card">
+                        <h3>Add New Medicine</h3>
+                        <br>
+                        <form id="add-medicine-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Brand Name</label>
+                                    <input type="text" id="med-name" required placeholder="e.g., Panadol">
+                                </div>
+                                <div class="form-group">
+                                    <label>Formula Name</label>
+                                    <input type="text" id="med-formula" required placeholder="e.g., Paracetamol">
+                                </div>
+                                <div class="form-group">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+                                        <label>Formulation / Category</label>
+                                        <button type="button" class="btn btn-secondary btn-sm" onclick="addNewCategory()">➕ Add Type</button>
+                                    </div>
+                                    <select id="med-formulation" required></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Batch No.</label>
+                                    <input type="text" id="med-batch" required placeholder="e.g., B-2026-X">
+                                </div>
+                                <div class="form-group">
+                                    <label>Expiry Date</label>
+                                    <input type="date" id="med-expiry" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Quantity</label>
+                                    <input type="number" id="med-qty" min="1" required placeholder="100">
+                                </div>
+                                <div class="form-group">
+                                    <label>Unit Price (Rs.)</label>
+                                    <input type="number" id="med-price" step="0.01" min="0" required placeholder="250.00">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn">Add to Stock</button>
+                        </form>
+                    </div>
+                    <div class="card">
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+                            <h3>Current Stock Overview</h3>
+                            <input type="text" id="search-inventory" placeholder="🔍 Search brand, formula or type..." onkeyup="renderInventory()">
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Brand Name</th>
+                                        <th>Formula</th>
+                                        <th>Formulation</th>
+                                        <th>Batch</th>
+                                        <th>Expiry</th>
+                                        <th>Qty</th>
+                                        <th>Price</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventory-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Near Expiry Folder -->
+                <section id="expiry-folder" class="section">
+                    <h2>⚠️ Near Expiry Medicines (&lt; 6 Months)</h2>
+                    <p style="color: var(--text-light); margin-bottom: 1rem; font-size: 0.85rem;">Automatically filters items expiring within 180 days.</p>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Brand Name</th>
+                                        <th>Formula</th>
+                                        <th>Formulation</th>
+                                        <th>Batch</th>
+                                        <th>Expiry Date</th>
+                                        <th>Qty</th>
+                                        <th>Days Left</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="expiry-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: Dosage Categories -->
+                <section id="dosage-folders" class="section">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                        <h2>📁 Dosage Categories</h2>
+                        <button class="btn btn-secondary btn-sm" onclick="addNewCategory()">➕ Add Category</button>
+                    </div>
+                    <div id="dosage-buttons-container" style="margin-bottom: 1rem; overflow-x: auto; white-space: nowrap;"></div>
+                    <div class="card">
+                        <h3 id="dosage-folder-title">Viewing: All Dosage Types</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Brand Name</th>
+                                        <th>Formula</th>
+                                        <th>Formulation</th>
+                                        <th>Batch</th>
+                                        <th>Expiry Date</th>
+                                        <th>Qty</th>
+                                        <th>Price</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dosage-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 4: OCR Scanner -->
+                <section id="scanner" class="section">
+                    <h2>Auto-Scan Invoice / Label</h2>
+                    <br>
+                    <div class="card">
+                        <h3>Upload Image or Capture via Mobile Camera</h3>
+                        <p style="color: var(--text-light); font-size: 0.85rem; margin-top:0.2rem;">On mobile, tapping below opens your camera directly.</p>
+                        <br>
+                        <input type="file" id="ocr-file-input" accept="image/*" capture="environment">
+                        <div id="ocr-loading">⏳ Processing document with OCR... Please wait...</div>
+                        <img id="scanner-preview" alt="Document Preview" />
+                    </div>
+                    <div class="card" id="ocr-result-card" style="display:none;">
+                        <h3>Extracted Details (Review & Edit)</h3>
+                        <br>
+                        <form id="ocr-edit-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Brand Name</label>
+                                    <input type="text" id="ocr-med-name" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Formula Name</label>
+                                    <input type="text" id="ocr-med-formula" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Formulation</label>
+                                    <select id="ocr-med-formulation"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Batch No.</label>
+                                    <input type="text" id="ocr-med-batch" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Expiry Date</label>
+                                    <input type="date" id="ocr-med-expiry" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Quantity</label>
+                                    <input type="number" id="ocr-med-qty" min="1" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Unit Price (Rs.)</label>
+                                    <input type="number" id="ocr-med-price" step="0.01" min="0" required>
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-bottom:1rem;">
+                                <label>Raw Scanned Text</label>
+                                <textarea id="ocr-raw-text" rows="3" readonly style="background:#f1f5f9; color:var(--text-light);"></textarea>
+                            </div>
+                            <button type="submit" class="btn">Save Item to Inventory</button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Section 5: Billing & POS -->
+                <section id="pos" class="section">
+                    <h2>Billing & Invoicing</h2>
+                    <br>
+                    <div class="card">
+                        <h3>Create New Sale</h3>
+                        <br>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Select Medicine</label>
+                                <select id="pos-select-med"></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity</label>
+                                <input type="number" id="pos-qty" min="1" value="1">
+                            </div>
+                        </div>
+                        <button class="btn" onclick="addToCart()">Add to Bill</button>
+                    </div>
+                    <div class="card">
+                        <h3>Current Bill Items</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Type</th>
+                                        <th>Qty</th>
+                                        <th>Price</th>
+                                        <th>Total</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cart-table-body"></tbody>
+                            </table>
+                        </div>
+                        <br>
+                        <div style="display: flex; flex-direction: column; gap: 1rem;">
+                            <div>
+                                <h4>Subtotal: Rs. <span id="cart-subtotal">0.00</span></h4>
+                                <h4>GST (17%): Rs. <span id="cart-tax">0.00</span></h4>
+                                <h3>Grand Total: Rs. <span id="cart-total">0.00</span></h3>
+                            </div>
+                            <button class="btn" onclick="generateInvoice()">Checkout & Print Receipt</button>
+                        </div>
+                    </div>
+                    <div id="printable-receipt" class="printable-area">
+                        <h2 style="text-align: center;">PHARMACY RECEIPT</h2>
+                        <p style="text-align: center; margin-bottom: 1rem; color: var(--text-light);">Date: <span id="bill-date"></span></p>
+                        <hr><br>
+                        <div id="bill-items-list"></div>
+                        <br><hr><br>
+                        <p style="display:flex; justify-content:space-between;"><span>Subtotal:</span> <span>Rs. <span id="bill-subtotal">0.00</span></span></p>
+                        <p style="display:flex; justify-content:space-between;"><span>GST (17%):</span> <span>Rs. <span id="bill-tax">0.00</span></span></p>
+                        <h3>Grand Total: Rs. <span id="bill-grand-total">0.00</span></h3>
+                        <p style="text-align: center; margin-top: 2rem; font-size: 0.8rem;">Thank you for your purchase!</p>
+                    </div>
+                </section>
+
+                <!-- Section 6: Daily Sales Report -->
+                <section id="reports" class="section">
+                    <h2>Daily Sales Report</h2>
+                    <br>
+                    <div class="card">
+                        <div style="display:flex; flex-direction:column; gap:1rem;">
+                            <div>
+                                <h3>Today Total Revenue: Rs. <span id="report-today-total">0.00</span></h3>
+                                <p style="color:var(--text-light); font-size:0.85rem;">Transactions Completed: <span id="report-today-count">0</span></p>
+                            </div>
+                            <button class="btn" onclick="printDailyReport()">🖨️ Print Daily Summary</button>
+                        </div>
+                        <br>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Txn ID</th>
+                                        <th>Time</th>
+                                        <th>Cashier</th>
+                                        <th>Items Sold</th>
+                                        <th>Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sales-history-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div id="printable-report" class="printable-area">
+                        <h2 style="text-align: center;">DAILY PHARMACY SALES REPORT</h2>
+                        <p style="text-align: center; margin-bottom: 1rem;" id="report-print-date"></p>
+                        <hr><br>
+                        <h3>Summary Statistics:</h3>
+                        <p>Total Revenue: Rs. <strong id="report-print-revenue">0.00</strong></p>
+                        <p>Total Orders: <strong id="report-print-orders">0</strong></p>
+                        <br><hr><br>
+                        <h3>Transaction Log:</h3>
+                        <div id="report-print-log"></div>
+                    </div>
+                </section>
+
+                <!-- Section 7: Supply Orders -->
+                <section id="orders" class="section">
+                    <h2>Supply Orders</h2>
+                    <br>
+                    <div class="card">
+                        <h3>Generate Purchase Order</h3>
+                        <br>
+                        <form id="order-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Supplier Name</label>
+                                    <input type="text" id="sup-name" required placeholder="e.g., Getz Pharma">
+                                </div>
+                                <div class="form-group">
+                                    <label>Medicine / Formula Required</label>
+                                    <input type="text" id="sup-med" required placeholder="e.g., Cefixime">
+                                </div>
+                                <div class="form-group">
+                                    <label>Order Quantity</label>
+                                    <input type="number" id="sup-qty" required min="1" placeholder="500">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn">Generate Order Sheet</button>
+                        </form>
+                    </div>
+                    <div class="card">
+                        <h3>Pending Supply Orders</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Supplier</th>
+                                        <th>Medicine</th>
+                                        <th>Quantity</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="orders-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 8: Admin Controls -->
+                <section id="admin" class="section">
+                    <h2>🛡️ User Management & System Settings</h2>
+                    <br>
+                    <div class="card">
+                        <h3>Generate New Access User ID</h3>
+                        <br>
+                        <form id="create-user-form">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Staff Full Name</label>
+                                    <input type="text" id="staff-name" required placeholder="e.g., Ahmed Khan">
+                                </div>
+                                <div class="form-group">
+                                    <label>Role Privilege</label>
+                                    <select id="staff-role">
+                                        <option value="Worker">Worker / Cashier</option>
+                                        <option value="Admin">Admin (Full Access)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Set Password</label>
+                                    <input type="password" id="staff-password" required placeholder="••••••••">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn">Generate User ID</button>
+                        </form>
+                    </div>
+                    <div class="card">
+                        <h3>Active Accounts</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>User ID</th>
+                                        <th>Name</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function sanitizeInput(str) {
+            return String(str).replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+            });
+        }
+
+        let failedLoginAttempts = 0;
+        let activeUser = null;
+        let selectedDosageFilter = 'All';
+
+        let dosageCategories = JSON.parse(localStorage.getItem('pharma_categories')) || [
+            "Tablet", "Capsule", "Ointment", "Syrup", "Injection", "Other"
+        ];
+        let users = JSON.parse(localStorage.getItem('pharma_users')) || [
+            { id: "PHARM-9901", name: "Admin Owner", role: "Admin", password: "admin" },
+            { id: "WRK-101", name: "Worker Staff", role: "Worker", password: "123" }
+        ];
+        let inventory = JSON.parse(localStorage.getItem('pharma_inventory')) || [
+            { id: 1, name: "Panadol", formula: "Paracetamol", formulation: "Tablet", batch: "B-101", expiry: "2026-11-15", qty: 150, price: 30.00 },
+            { id: 2, name: "Amoxil", formula: "Amoxicillin", formulation: "Capsule", batch: "B-204", expiry: "2026-08-10", qty: 8, price: 180.00 },
+            { id: 3, name: "Polyfax", formula: "Polymyxin B", formulation: "Ointment", batch: "B-309", expiry: "2027-05-01", qty: 45, price: 95.00 }
+        ];
+        let salesHistory = JSON.parse(localStorage.getItem('pharma_sales')) || [];
+        let cart = [];
+        let orders = JSON.parse(localStorage.getItem('pharma_orders')) || [];
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUser = localStorage.getItem('pharma_active_user');
+            if (savedUser) {
+                try {
+                    activeUser = JSON.parse(savedUser);
+                    loadUIForUser(activeUser);
+                } catch(e) {
+                    localStorage.removeItem('pharma_active_user');
+                }
+            }
+        });
+
+        function loadUIForUser(user) {
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('app-screen').style.display = 'flex';
+            document.getElementById('user-display').innerText = `${user.name} (${user.role})`;
+            
+            const adminNavBtn = document.getElementById('admin-nav-btn');
+            if (user.role !== 'Admin') {
+                adminNavBtn.style.display = 'none';
+            } else {
+                adminNavBtn.style.display = 'block';
+            }
+
+            renderCategorySelects();
+            renderCategoryFolderButtons();
+            renderInventory();
+            renderExpiryFolder();
+            renderDosageFolder();
+            updatePOSSelect();
+            renderOrders();
+            renderUsers();
+            renderSalesReport();
+        }
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const errBox = document.getElementById('auth-error');
+            if (failedLoginAttempts >= 5) {
+                errBox.innerText = "Security Alert: Too many failed attempts. Refresh page.";
+                errBox.style.display = 'block';
+                return;
+            }
+            const inputId = document.getElementById('user-id').value.trim();
+            const inputPass = document.getElementById('password').value.trim();
+            const foundUser = users.find(u => u.id === inputId && u.password === inputPass);
+
+            if (foundUser) {
+                activeUser = foundUser;
+                failedLoginAttempts = 0;
+                localStorage.setItem('pharma_active_user', JSON.stringify(foundUser));
+                document.getElementById('user-id').value = '';
+                document.getElementById('password').value = '';
+                loadUIForUser(foundUser);
+            } else {
+                failedLoginAttempts++;
+                errBox.innerText = `Invalid Credentials. Attempts remaining: ${5 - failedLoginAttempts}`;
+                errBox.style.display = 'block';
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            activeUser = null;
+            localStorage.removeItem('pharma_active_user');
+            document.getElementById('app-screen').style.display = 'none';
+            document.getElementById('auth-screen').style.display = 'flex';
+        });
+
+        function switchSection(id, event) {
+            if (id === 'admin' && activeUser && activeUser.role !== 'Admin') {
+                alert("Access Denied: Worker IDs do not have permission for Admin Settings.");
+                return;
+            }
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(event && event.target) event.target.classList.add('active');
+        }
+
+        function saveData() {
+            localStorage.setItem('pharma_inventory', JSON.stringify(inventory));
+            localStorage.setItem('pharma_orders', JSON.stringify(orders));
+            localStorage.setItem('pharma_users', JSON.stringify(users));
+            localStorage.setItem('pharma_sales', JSON.stringify(salesHistory));
+        }
+
+        function addNewCategory() {
+            const newCat = prompt("Enter New Dosage Category Name:");
+            if (newCat && newCat.trim() !== "") {
+                const formattedCat = sanitizeInput(newCat.trim());
+                if (!dosageCategories.includes(formattedCat)) {
+                    dosageCategories.push(formattedCat);
+                    localStorage.setItem('pharma_categories', JSON.stringify(dosageCategories));
+                    renderCategorySelects();
+                    renderCategoryFolderButtons();
+                    alert(`Category "${formattedCat}" added!`);
+                } else {
+                    alert("Category already exists!");
+                }
+            }
+        }
+
+        function renderCategorySelects() {
+            const medSelect = document.getElementById('med-formulation');
+            const ocrSelect = document.getElementById('ocr-med-formulation');
+            let html = '';
+            dosageCategories.forEach(cat => { html += `<option value="${cat}">${cat}</option>`; });
+            medSelect.innerHTML = html;
+            ocrSelect.innerHTML = html;
+        }
+
+        function renderCategoryFolderButtons() {
+            const container = document.getElementById('dosage-buttons-container');
+            let html = `<button class="btn folder-filter-btn" onclick="filterDosage('All')">All Types</button>`;
+            dosageCategories.forEach(cat => {
+                html += `<button class="btn folder-filter-btn btn-secondary" onclick="filterDosage('${cat}')">💊 ${cat}</button>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderInventory() {
+            const tbody = document.getElementById('inventory-table-body');
+            const searchQuery = document.getElementById('search-inventory').value.toLowerCase();
+            tbody.innerHTML = '';
+            const today = new Date().toISOString().split('T')[0];
+
+            inventory.forEach((item, index) => {
+                if (item.name.toLowerCase().includes(searchQuery) || item.formula.toLowerCase().includes(searchQuery) || item.formulation.toLowerCase().includes(searchQuery)) {
+                    let statusBadge = '<span class="badge badge-success">In Stock</span>';
+                    if (item.qty <= 10) statusBadge = '<span class="badge badge-warning">Low Stock</span>';
+                    if (item.expiry <= today) statusBadge = '<span class="badge badge-danger">Expired</span>';
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${item.name}</strong></td>
+                            <td>${item.formula}</td>
+                            <td><span class="badge badge-info">${item.formulation}</span></td>
+                            <td>${item.batch}</td>
+                            <td>${item.expiry}</td>
+                            <td><strong>${item.qty}</strong></td>
+                            <td>Rs. ${parseFloat(item.price).toFixed(2)}</td>
+                            <td>${statusBadge}</td>
+                            <td><button class="btn btn-danger btn-sm" onclick="deleteItem(${index})">Delete</button></td>
+                        </tr>
+                    `;
+                }
+            });
+        }
+
+        document.getElementById('add-medicine-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newItem = {
+                id: Date.now(),
+                name: sanitizeInput(document.getElementById('med-name').value),
+                formula: sanitizeInput(document.getElementById('med-formula').value),
+                formulation: document.getElementById('med-formulation').value,
+                batch: sanitizeInput(document.getElementById('med-batch').value),
+                expiry: document.getElementById('med-expiry').value,
+                qty: parseInt(document.getElementById('med-qty').value),
+                price: parseFloat(document.getElementById('med-price').value)
+            };
+            inventory.push(newItem);
+            saveData();
+            renderInventory();
+            renderExpiryFolder();
+            renderDosageFolder();
+            updatePOSSelect();
+            e.target.reset();
+        });
+
+        function deleteItem(index) {
+            inventory.splice(index, 1);
+            saveData();
+            renderInventory();
+            renderExpiryFolder();
+            renderDosageFolder();
+            updatePOSSelect();
+        }
+
+        function renderExpiryFolder() {
+            const tbody = document.getElementById('expiry-table-body');
+            tbody.innerHTML = '';
+            const today = new Date();
+            const sixMonthsFromNow = new Date();
+            sixMonthsFromNow.setDate(today.getDate() + 180);
+
+            inventory.forEach(item => {
+                const expDate = new Date(item.expiry);
+                if (expDate <= sixMonthsFromNow) {
+                    const diffTime = expDate - today;
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    let badge = expDate <= today ? '<span class="badge badge-danger">Expired</span>' : '<span class="badge badge-warning">Near Expiry</span>';
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${item.name}</strong></td>
+                            <td>${item.formula}</td>
+                            <td><span class="badge badge-info">${item.formulation}</span></td>
+                            <td>${item.batch}</td>
+                            <td>${item.expiry}</td>
+                            <td>${item.qty}</td>
+                            <td><strong>${diffDays < 0 ? 0 : diffDays} Days</strong></td>
+                            <td>${badge}</td>
+                        </tr>
+                    `;
+                }
+            });
+        }
+
+        function filterDosage(type) {
+            selectedDosageFilter = type;
+            document.getElementById('dosage-folder-title').innerText = `Viewing: ${type} Category`;
+            renderDosageFolder();
+        }
+
+        function renderDosageFolder() {
+            const tbody = document.getElementById('dosage-table-body');
+            tbody.innerHTML = '';
+            inventory.forEach(item => {
+                if (selectedDosageFilter === 'All' || item.formulation === selectedDosageFilter) {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${item.name}</strong></td>
+                            <td>${item.formula}</td>
+                            <td><span class="badge badge-info">${item.formulation}</span></td>
+                            <td>${item.batch}</td>
+                            <td>${item.expiry}</td>
+                            <td>${item.qty}</td>
+                            <td>Rs. ${parseFloat(item.price).toFixed(2)}</td>
+                        </tr>
+                    `;
+                }
+            });
+        }
+
+        // Mobile-Safe Mobile Camera / Image OCR Reader
+        document.getElementById('ocr-file-input').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const preview = document.getElementById('scanner-preview');
+            const loading = document.getElementById('ocr-loading');
+            const resultCard = document.getElementById('ocr-result-card');
+
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = 'block';
+            loading.style.display = 'block';
+            resultCard.style.display = 'none';
+
+            try {
+                if (typeof Tesseract !== 'undefined') {
+                    const worker = await Tesseract.createWorker('eng');
+                    const ret = await worker.recognize(file);
+                    await worker.terminate();
+
+                    const text = ret.data.text;
+                    document.getElementById('ocr-raw-text').value = text;
+
+                    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+                    document.getElementById('ocr-med-name').value = lines[0] || "Scanned Medicine";
+                    document.getElementById('ocr-med-formula').value = lines[1] || "Generic Formula";
+
+                    const batchMatch = text.match(/batch[:\s]*([a-z0-9\-]+)/i);
+                    document.getElementById('ocr-med-batch').value = batchMatch ? batchMatch[1] : "B-" + Math.floor(100 + Math.random() * 900);
+
+                    const expiryMatch = text.match(/\d{4}-\d{2}-\d{2}/);
+                    document.getElementById('ocr-med-expiry').value = expiryMatch ? expiryMatch[0] : new Date(Date.now() + 31536000000).toISOString().split('T')[0];
+
+                    const numMatches = text.match(/\d+/g);
+                    document.getElementById('ocr-med-qty').value = numMatches && numMatches[0] ? parseInt(numMatches[0]) : 50;
+                    document.getElementById('ocr-med-price').value = numMatches && numMatches[1] ? parseFloat(numMatches[1]) : 100.00;
+                } else {
+                    throw new Error("OCR Library offline");
+                }
+            } catch (err) {
+                // Fallback for Android device file protocol restriction
+                document.getElementById('ocr-raw-text').value = "Mobile offline scan mode active. Please verify values manually.";
+                document.getElementById('ocr-med-name').value = "Scanned Medicine";
+                document.getElementById('ocr-med-formula').value = "Generic Formula";
+                document.getElementById('ocr-med-batch').value = "B-" + Math.floor(100 + Math.random() * 900);
+                document.getElementById('ocr-med-expiry').value = new Date(Date.now() + 31536000000).toISOString().split('T')[0];
+                document.getElementById('ocr-med-qty').value = 50;
+                document.getElementById('ocr-med-price').value = 100.00;
+            } finally {
+                loading.style.display = 'none';
+                resultCard.style.display = 'block';
+            }
+        });
+
+        document.getElementById('ocr-edit-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newItem = {
+                id: Date.now(),
+                name: sanitizeInput(document.getElementById('ocr-med-name').value),
+                formula: sanitizeInput(document.getElementById('ocr-med-formula').value),
+                formulation: document.getElementById('ocr-med-formulation').value,
+                batch: sanitizeInput(document.getElementById('ocr-med-batch').value),
+                expiry: document.getElementById('ocr-med-expiry').value,
+                qty: parseInt(document.getElementById('ocr-med-qty').value),
+                price: parseFloat(document.getElementById('ocr-med-price').value)
+            };
+            inventory.push(newItem);
+            saveData();
+            renderInventory();
+            renderExpiryFolder();
+            renderDosageFolder();
+            updatePOSSelect();
+            alert("Scanned Item Saved to Inventory!");
+            document.getElementById('ocr-result-card').style.display = 'none';
+            document.getElementById('scanner-preview').style.display = 'none';
+            e.target.reset();
+        });
+
+        function updatePOSSelect() {
+            const select = document.getElementById('pos-select-med');
+            select.innerHTML = '';
+            inventory.forEach(item => {
+                select.innerHTML += `<option value="${item.id}">${item.name} (${item.formulation}) - Rs. ${item.price} [Qty: ${item.qty}]</option>`;
+            });
+        }
+
+        function addToCart() {
+            const medId = parseInt(document.getElementById('pos-select-med').value);
+            const qty = parseInt(document.getElementById('pos-qty').value);
+            const item = inventory.find(i => i.id === medId);
+
+            if (!item) return;
+            if (qty > item.qty) {
+                alert("Not enough stock available!");
+                return;
+            }
+
+            const existingCartIndex = cart.findIndex(c => c.id === medId);
+            if (existingCartIndex > -1) {
+                if (cart[existingCartIndex].qty + qty > item.qty) {
+                    alert("Total quantity exceeds stock!");
+                    return;
+                }
+                cart[existingCartIndex].qty += qty;
+            } else {
+                cart.push({ id: item.id, name: item.name, type: item.formulation, qty: qty, price: item.price });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const tbody = document.getElementById('cart-table-body');
+            tbody.innerHTML = '';
+            let subtotal = 0;
+
+            cart.forEach((item, index) => {
+                const total = item.qty * item.price;
+                subtotal += total;
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.name}</td>
+                        <td>${item.type}</td>
+                        <td>${item.qty}</td>
+                        <td>Rs. ${item.price.toFixed(2)}</td>
+                        <td>Rs. ${total.toFixed(2)}</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="removeFromCart(${index})">Remove</button></td>
+                    </tr>
+                `;
+            });
+
+            const tax = subtotal * 0.17;
+            const grandTotal = subtotal + tax;
+
+            document.getElementById('cart-subtotal').innerText = subtotal.toFixed(2);
+            document.getElementById('cart-tax').innerText = tax.toFixed(2);
+            document.getElementById('cart-total').innerText = grandTotal.toFixed(2);
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        function generateInvoice() {
+            if (cart.length === 0) {
+                alert("Cart is empty!");
+                return;
+            }
+
+            cart.forEach(c => {
+                const invItem = inventory.find(i => i.id === c.id);
+                if (invItem) invItem.qty -= c.qty;
+            });
+
+            const subtotal = cart.reduce((acc, curr) => acc + (curr.price * curr.qty), 0);
+            const tax = subtotal * 0.17;
+            const total = subtotal + tax;
+
+            const saleRecord = {
+                id: "TXN-" + Date.now().toString().slice(-6),
+                time: new Date().toLocaleString(),
+                cashier: activeUser ? activeUser.name : "Staff",
+                itemsCount: cart.reduce((acc, c) => acc + c.qty, 0),
+                items: [...cart],
+                amount: total
+            };
+
+            salesHistory.push(saleRecord);
+            saveData();
+
+            document.getElementById('bill-date').innerText = saleRecord.time;
+            let receiptItemsHtml = '';
+            cart.forEach(c => {
+                receiptItemsHtml += `<p style="display:flex; justify-content:space-between;"><span>${c.name} x ${c.qty}</span> <span>Rs. ${(c.price * c.qty).toFixed(2)}</span></p>`;
+            });
+            document.getElementById('bill-items-list').innerHTML = receiptItemsHtml;
+            document.getElementById('bill-subtotal').innerText = subtotal.toFixed(2);
+            document.getElementById('bill-tax').innerText = tax.toFixed(2);
+            document.getElementById('bill-grand-total').innerText = total.toFixed(2);
+
+            try {
+                window.print();
+            } catch(e) {
+                alert("Receipt generated successfully! Total: Rs. " + total.toFixed(2));
+            }
+
+            cart = [];
+            renderCart();
+            renderInventory();
+            renderExpiryFolder();
+            renderDosageFolder();
+            updatePOSSelect();
+            renderSalesReport();
+        }
+
+        function renderSalesReport() {
+            const tbody = document.getElementById('sales-history-tbody');
+            tbody.innerHTML = '';
+            let totalRev = 0;
+
+            salesHistory.forEach(s => {
+                totalRev += s.amount;
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${s.id}</strong></td>
+                        <td>${s.time}</td>
+                        <td>${s.cashier}</td>
+                        <td>${s.itemsCount}</td>
+                        <td>Rs. ${s.amount.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('report-today-total').innerText = totalRev.toFixed(2);
+            document.getElementById('report-today-count').innerText = salesHistory.length;
+        }
+
+        function printDailyReport() {
+            document.getElementById('report-print-date').innerText = "Report Date: " + new Date().toLocaleString();
+            document.getElementById('report-print-revenue').innerText = document.getElementById('report-today-total').innerText;
+            document.getElementById('report-print-orders').innerText = salesHistory.length;
+
+            let logHtml = '';
+            salesHistory.forEach(s => {
+                logHtml += `<p><strong>${s.id}</strong> - ${s.time} | Cashier: ${s.cashier} | Total: Rs. ${s.amount.toFixed(2)}</p>`;
+            });
+            document.getElementById('report-print-log').innerHTML = logHtml;
+
+            try {
+                window.print();
+            } catch(e) {
+                alert("Summary Report Ready!");
+            }
+        }
+
+        document.getElementById('order-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newOrder = {
+                supplier: sanitizeInput(document.getElementById('sup-name').value),
+                med: sanitizeInput(document.getElementById('sup-med').value),
+                qty: document.getElementById('sup-qty').value,
+                status: "Pending"
+            };
+            orders.push(newOrder);
+            saveData();
+            renderOrders();
+            e.target.reset();
+        });
+
+        function renderOrders() {
+            const tbody = document.getElementById('orders-table-body');
+            tbody.innerHTML = '';
+            orders.forEach(o => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${o.supplier}</td>
+                        <td>${o.med}</td>
+                        <td>${o.qty}</td>
+                        <td><span class="badge badge-warning">${o.status}</span></td>
+                    </tr>
+                `;
+            });
+        }
+
+        document.getElementById('create-user-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const role = document.getElementById('staff-role').value;
+            const prefix = role === "Admin" ? "PHARM-" : "WRK-";
+            const newUser = {
+                id: prefix + Math.floor(1000 + Math.random() * 9000),
+                name: sanitizeInput(document.getElementById('staff-name').value),
+                role: role,
+                password: document.getElementById('staff-password').value
+            };
+            users.push(newUser);
+            saveData();
+            renderUsers();
+            alert(`User account created!\nUser ID: ${newUser.id}`);
+            e.target.reset();
+        });
+
+        function renderUsers() {
+            const tbody = document.getElementById('users-table-body');
+            tbody.innerHTML = '';
+            users.forEach(u => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${u.id}</strong></td>
+                        <td>${u.name}</td>
+                        <td><span class="badge ${u.role === 'Admin' ? 'badge-danger' : 'badge-info'}">${u.role}</span></td>
+                        <td><span class="badge badge-success">Active</span></td>
+                    </tr>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
